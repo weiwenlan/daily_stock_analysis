@@ -55,7 +55,7 @@ try {
         --run-url "https://github.com/weiwenlan/daily_stock_analysis/actions/workflows/personal-us-daily.yml" --out email\payload.json
     if ($LASTEXITCODE -ne 0) { throw "build_payload failed" }
     Push-Location $Mail
-    npx tsx src/render.tsx --template stock-premarket --payload "$Repo\email\payload.json" --out-dir "$Repo\email" 2>&1 | Out-File -Append $Log
+    npx.cmd tsx src/render.tsx --template stock-premarket --payload "$Repo\email\payload.json" --out-dir "$Repo\email" 2>&1 | Out-File -Append $Log
     $renderExit = $LASTEXITCODE
     Pop-Location
     if ($renderExit -ne 0) { throw "render failed" }
