@@ -41,7 +41,8 @@ try {
     $model = & $Gh variable get LITELLM_MODEL -R weiwenlan/daily_stock_analysis 2>$null
     $env:LITELLM_MODEL = if ($model) { $model.Trim() } else { "deepseek/deepseek-v4-flash" }
 
-    $start = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss")
+    # DSA writes created_at in local time (datetime.now), so filter in local time too.
+    $start = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
     Log "analyze $env:STOCK_LIST with $env:LITELLM_MODEL"
     & $Py main.py --no-notify 2>&1 | Out-File -Append -Encoding utf8 $AnalyzeLog
     if ((Get-Content $AnalyzeLog -Raw) -match "markets are closed today, skipping run") {
@@ -79,6 +80,6 @@ try {
     Log "sent"
 } catch {
     Log "error: $_"
-    Alert "run" "$_"
+    if (-not $DryRun) { Alert "run" "$_" }
     exit 1
 }
