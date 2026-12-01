@@ -119,20 +119,9 @@ _SAFE_ENV_EXACT = {
     "COMSPEC",
     "USERPROFILE",
 }
-# Windows child processes need these to find the user profile (OpenCode keeps its login in
-# %USERPROFILE%\.local\share\opencode) and to start at all (SYSTEMROOT). None hold secrets.
+# Windows tools resolve per-user data under %APPDATA% / %LOCALAPPDATA%. Neither holds secrets.
 if os.name == "nt":
-    _SAFE_ENV_EXACT |= {
-        "USERPROFILE",
-        "APPDATA",
-        "LOCALAPPDATA",
-        "HOMEDRIVE",
-        "HOMEPATH",
-        "SYSTEMROOT",
-        "WINDIR",
-        "COMSPEC",
-        "PATHEXT",
-    }
+    _SAFE_ENV_EXACT |= {"APPDATA", "LOCALAPPDATA"}
 _SAFE_ENV_PREFIXES = ("LC_",)
 _SENSITIVE_ENV_PATTERNS = (
     "ACCESS_TOKEN",
