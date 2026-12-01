@@ -7,6 +7,7 @@
 #   %USERPROFILE%\projects\daily-stock-analysis   this repo, .env with DEEPSEEK_API_KEY / TAVILY_API_KEYS
 #   %USERPROFILE%\projects\automation-email       template service + send.py (npm ci done)
 #   %USERPROFILE%\.gmail-mcp\                     Gmail OAuth files
+param([switch]$DryRun)
 $ErrorActionPreference = "Stop"
 $Repo = Join-Path $env:USERPROFILE "projects\daily-stock-analysis"
 $Mail = Join-Path $env:USERPROFILE "projects\automation-email"
@@ -63,6 +64,8 @@ try {
     $renderExit = $LASTEXITCODE
     Pop-Location
     if ($renderExit -ne 0) { throw "render failed" }
+
+    if ($DryRun) { Log "dry run: rendered email\stock-premarket.html, not sent"; exit 0 }
 
     # Give the GitHub run first chance to send.
     $wait = ($SendAfter - (Get-Date)).TotalSeconds
