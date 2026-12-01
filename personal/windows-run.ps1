@@ -23,7 +23,7 @@ function Log($msg) { "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $m
 function Alert($step, $detail) {
     $err = Join-Path $env:TEMP "dsa-local-error.txt"
     "Windows backup run failed at $step`n$detail`nLog: $Log" | Set-Content -Encoding utf8 $err
-    & $Py (Join-Path $Mail "send.py") --failure-alert --run-date (Get-Date -Format "yyyy-MM-dd") --step "windows_$step" --error-file $err 2>&1 | Out-File -Append $Log
+    & $Py (Join-Path $Mail "send.py") --failure-alert --pipeline "美股盘前分析 (Windows)" --run-date (Get-Date -Format "yyyy-MM-dd") --step "windows_$step" --error-file $err 2>&1 | Out-File -Append $Log
 }
 
 Set-Location $Repo
