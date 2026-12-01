@@ -4,7 +4,9 @@
 # GitHub has not already sent the email for this close (checked in Gmail Sent).
 #
 # Layout (one-time setup):
-#   %USERPROFILE%\projects\daily-stock-analysis   this repo, .env with DEEPSEEK_API_KEY / TAVILY_API_KEYS
+#   %USERPROFILE%\projects\daily-stock-analysis   this repo, .env with GENERATION_BACKEND=opencode_cli,
+#                                                 OPENCODE_CLI_MODEL, TAVILY_API_KEYS
+#   npm i -g opencode-ai, Copilot login in %USERPROFILE%\.local\share\opencode\auth.json
 #   %USERPROFILE%\projects\automation-email       template service + send.py (npm ci done)
 #   %USERPROFILE%\.gmail-mcp\                     Gmail OAuth files
 param([switch]$DryRun)
@@ -28,8 +30,17 @@ function Alert($step, $detail) {
 
 Set-Location $Repo
 $env:PYTHONUTF8 = "1"
-if (-not (Select-String -Path .env -Pattern "^DEEPSEEK_API_KEY=sk-" -Quiet)) {
-    Log "DEEPSEEK_API_KEY missing in .env; local backup skipped (GitHub run unaffected)"
+# Windows analyzes with the user's GitHub Copilot through OpenCode (GENERATION_BACKEND=opencode_cli
+# in .env), so it does not spend DeepSeek credit. Put the real opencode.exe first on PATH:
+# shutil.which would otherwise pick npm's opencode.cmd shim, which mangles long arguments.
+$OcBin = Join-Path $env:APPDATA "npm\node_modules\opencode-ai\node_modules\opencode-windows-x64\bin"
+if (-not (Test-Path (Join-Path $OcBin "opencode.exe"))) {
+    Log "opencode.exe not found at $OcBin; local run skipped (npm i -g opencode-ai)"
+    exit 0
+}
+$env:PATH = "$OcBin;$env:PATH"
+if (-not (Test-Path (Join-Path $env:USERPROFILE ".local\share\opencode\auth.json"))) {
+    Log "OpenCode has no Copilot login; local run skipped"
     exit 0
 }
 try {
@@ -38,12 +49,11 @@ try {
 
     # Same watchlist and model as the GitHub run.
     $env:STOCK_LIST = (& $Gh variable get STOCK_LIST -R weiwenlan/daily_stock_analysis).Trim()
-    $model = & $Gh variable get LITELLM_MODEL -R weiwenlan/daily_stock_analysis 2>$null
-    $env:LITELLM_MODEL = if ($model) { $model.Trim() } else { "deepseek/deepseek-v4-flash" }
+    $model = (Select-String -Path .env -Pattern "^OPENCODE_CLI_MODEL=(.+)").Matches.Groups[1].Value
 
     # DSA writes created_at in local time (datetime.now), so filter in local time too.
     $start = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
-    Log "analyze $env:STOCK_LIST with $env:LITELLM_MODEL"
+    Log "analyze $env:STOCK_LIST with $model (Copilot via OpenCode)"
     & $Py main.py --no-notify 2>&1 | Out-File -Append -Encoding utf8 $AnalyzeLog
     if ((Get-Content $AnalyzeLog -Raw) -match "markets are closed today, skipping run") {
         Log "US market closed today; nothing to send"
