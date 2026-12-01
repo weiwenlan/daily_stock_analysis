@@ -2650,8 +2650,13 @@ class LocalCliGenerationBackend(GenerationBackend):
             return {}
         diagnostics["opencode_child_env_hardened"] = True
         diagnostics["opencode_provider_credentials_managed_by_dsa"] = False
+        # OpenCode ships provider auth (e.g. GitHub Copilot) as a default plugin; disabling
+        # default plugins makes "github-copilot/<model>" unresolvable. --pure still blocks
+        # external plugins.
+        allow_default_plugins = (os.getenv("OPENCODE_CLI_ALLOW_DEFAULT_PLUGINS", "") or "").strip().lower() in {"1", "true", "yes"}
+        diagnostics["opencode_default_plugins_allowed"] = allow_default_plugins
         return {
-            "OPENCODE_DISABLE_DEFAULT_PLUGINS": "true",
+            "OPENCODE_DISABLE_DEFAULT_PLUGINS": "false" if allow_default_plugins else "true",
             "OPENCODE_DISABLE_CLAUDE_CODE": "true",
             "OPENCODE_DISABLE_CLAUDE_CODE_PROMPT": "true",
             "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS": "true",
