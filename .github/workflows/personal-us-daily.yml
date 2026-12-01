@@ -4,10 +4,12 @@ name: US Daily Analysis (personal)
 
 on:
   schedule:
-    # GitHub delays scheduled runs by up to ~13h with no guarantee (seen 2026-11-27 and 11-30).
-    # So fire every 2h from after the close (16:00 ET = 20/21 UTC) until before the next open.
-    # The first run to finish sends; the rest see the sent marker for that close and exit in seconds.
-    - cron: '15 21,23,1,3,5,7,9,11 * * *'
+    # Primary trigger: Windows Task Scheduler "DSA-Premarket" runs
+    #   gh workflow run personal-us-daily.yml -f premarket=true
+    # on weekdays at 05:00 PT (08:00 ET), so the email includes overnight and pre-market news.
+    # GitHub cron is only a fallback: it is delayed by up to ~13h (seen 2026-11-27 and 11-30).
+    # Every premarket run sends at most once per close (Actions cache marker).
+    - cron: '30 13 * * 1-5'   # 13:30 UTC = 05:30 PST; fires late, skips if already sent
   workflow_dispatch:
     inputs:
       force:
@@ -18,6 +20,10 @@ on:
         description: Send the email (off = dry run, artifacts only)
         type: boolean
         default: true
+      premarket:
+        description: Scheduled pre-market run (send once per close; used by the Windows trigger)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,7 +41,7 @@ jobs:
     steps:
       - name: Latest completed US session
         id: close
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.premarket
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           from datetime import datetime, timedelta
@@ -49,7 +55,7 @@ jobs:
 
       - name: Already sent for that close?
         id: sent
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.premarket
         uses: actions/cache/restore@v4
         with:
           path: .sent
@@ -57,7 +63,7 @@ jobs:
           lookup-only: true
 
       - id: check
-        if: github.event_name == 'schedule' && steps.sent.outputs.cache-hit == 'true'
+        if: (github.event_name == 'schedule' || inputs.premarket) && steps.sent.outputs.cache-hit == 'true'
         run: |
           echo "skip=true" >> "$GITHUB_OUTPUT"
           echo "::notice::email for the ${{ steps.close.outputs.date }} close already sent"
@@ -160,7 +166,7 @@ jobs:
       # Exact check on the close the analysis actually used (holidays can make the guard's guess wrong).
       - name: Already sent for this close?
         id: dup
-        if: steps.analyze.outputs.skip != 'true' && github.event_name == 'schedule'
+        if: steps.analyze.outputs.skip != 'true' && (github.event_name == 'schedule' || inputs.premarket)
         uses: actions/cache/restore@v4
         with:
           path: .sent
@@ -175,7 +181,7 @@ jobs:
           mkdir -p .sent && echo "${{ github.run_id }}" > .sent/run
 
       - name: Mark this close as sent
-        if: steps.send.outcome == 'success' && github.event_name == 'schedule'
+        if: steps.send.outcome == 'success' && (github.event_name == 'schedule' || inputs.premarket)
         uses: actions/cache/save@v4
         with:
           path: .sent
