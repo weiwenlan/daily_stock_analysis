@@ -7,6 +7,8 @@ on:
     # Primary trigger: Windows Task Scheduler "DSA-Premarket" runs
     #   gh workflow run personal-us-daily.yml -f premarket=true
     # on weekdays at 05:00 PT (08:00 ET), so the email includes overnight and pre-market news.
+    # The same PC also runs the analysis locally (personal/windows-run.ps1) and sends at 05:20 PT
+    # only if this workflow has not; both check Gmail Sent first (personal/already_sent.py).
     # GitHub cron is only a fallback: it is delayed by up to ~13h (seen 2026-11-27 and 11-30).
     # Every premarket run sends at most once per close (Actions cache marker).
     - cron: '30 13 * * 1-5'   # 13:30 UTC = 05:30 PST; fires late, skips if already sent
@@ -177,8 +179,15 @@ jobs:
       - name: Send email
         id: send
         if: steps.analyze.outputs.skip != 'true' && steps.dup.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || inputs.send)
+        env:
+          PREMARKET: ${{ github.event_name == 'schedule' || inputs.premarket }}
         run: |
-          python automation-email/send.py email/stock-premarket.json
+          # The Windows PC runs the same analysis as a backup; whoever finishes first sends.
+          if [ "$PREMARKET" = "true" ] && python personal/already_sent.py email/payload.json automation-email; then
+            echo "::notice::already sent by the other runner"
+          else
+            python automation-email/send.py email/stock-premarket.json
+          fi
           mkdir -p .sent && echo "${{ github.run_id }}" > .sent/run
 
       - name: Mark this close as sent
