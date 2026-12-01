@@ -17,7 +17,7 @@ def _row(code, advice, sentence="ok", success=True, stop=100.0):
         "operation_advice": advice,
         "sentiment_score": 40,
         "model_used": "deepseek/deepseek-v4-flash",
-        "market_snapshot": {"date": "2026-11-27", "close": "10", "pct_chg": "0.80%"},
+        "market_snapshot": {"date": "2026-11-28", "close": "10", "pct_chg": "0.80%"},
         "dashboard": {"core_conclusion": {"one_sentence": sentence, "position_advice": {"has_position": "持仓者建议：跌破 9 减仓"}}},
     }
     return code, json.dumps(raw, ensure_ascii=False), stop
@@ -27,6 +27,8 @@ def test_failed_and_missing_rows_are_reported_and_order_is_fixed(tmp_path):
     db = tmp_path / "a.db"
     con = sqlite3.connect(db)
     con.execute("create table analysis_history (id integer primary key, code text, raw_result text, stop_loss real, created_at text)")
+    con.execute("create table stock_daily (code text, date text)")
+    con.executemany("insert into stock_daily values (?, ?)", [("AAA", "2026-11-26"), ("AAA", "2026-11-27"), ("BBB", "2026-11-27")])
     rows = [_row("AAA", "观望"), _row("BBB", "减仓"), _row("CCC", "减仓", success=False), _row("MARKET", "查看复盘")]
     con.executemany("insert into analysis_history (code, raw_result, stop_loss, created_at) values (?,?,?,'2026-11-28 00:10:00')", rows)
     con.execute("insert into analysis_history (code, raw_result, stop_loss, created_at) values ('DDD', '{}', null, '2026-11-01 00:00:00')")
@@ -41,6 +43,11 @@ def test_failed_and_missing_rows_are_reported_and_order_is_fixed(tmp_path):
     assert payload["failed"] == ["CCC", "DDD"]
     assert payload["stocks"][0]["holderPlan"] == "跌破 9 减仓"
     assert payload["stocks"][0]["change"] == "+0.80%"
+    assert payload["closeDate"] == "2026-11-27"
+
+    listed = subprocess.run([sys.executable, str(SCRIPT), "--db", str(db), "--since", "2026-11-28 00:00:00",
+                             "--stocks", "AAA,BBB,CCC,DDD", "--list-failed"], check=True, capture_output=True, text=True)
+    assert listed.stdout.strip() == "CCC,DDD"
 
 
 def test_market_labels_match_across_wordings():

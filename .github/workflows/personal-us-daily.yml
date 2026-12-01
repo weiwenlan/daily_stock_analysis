@@ -123,6 +123,7 @@ jobs:
       - name: Retry failed stocks once
         if: steps.analyze.outputs.skip != 'true'
         env:
+          STOCK_LIST: ${{ vars.STOCK_LIST }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           LITELLM_MODEL: ${{ vars.LITELLM_MODEL || 'deepseek/deepseek-v4-flash' }}
           TAVILY_API_KEYS: ${{ secrets.TAVILY_API_KEYS }}
@@ -130,7 +131,7 @@ jobs:
           MARKET_REVIEW_REGION: us
           MAX_WORKERS: '2'
         run: |
-          FAILED=$(grep -oE "\[[A-Z.\-]+\*?\] Analysis (unsuccessful|result marked as failed)|\[[A-Z.\-]+\] Cancelled due to timeout" /tmp/analyze.log | grep -oE "^\[[A-Z.\-]+" | tr -d '[' | sort -u | paste -sd, -)
+          FAILED=$(python personal/build_payload.py --db data/stock_analysis.db --since "$RUN_START" --stocks "$STOCK_LIST" --list-failed)
           if [ -z "$FAILED" ]; then echo "nothing to retry"; exit 0; fi
           echo "retrying: $FAILED"
           cp reports/report_*.md /tmp/first_report.md

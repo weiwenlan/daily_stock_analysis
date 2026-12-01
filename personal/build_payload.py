@@ -82,8 +82,9 @@ def main() -> int:
     ap.add_argument("--db", required=True)
     ap.add_argument("--since", required=True, help="UTC timestamp; rows created before it are ignored")
     ap.add_argument("--stocks", required=True, help="comma-separated watchlist, defines row order")
-    ap.add_argument("--run-url", required=True)
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--run-url")
+    ap.add_argument("--out")
+    ap.add_argument("--list-failed", action="store_true", help="print watchlist symbols without a usable row, comma-separated")
     args = ap.parse_args()
 
     watchlist = [s.strip().upper() for s in args.stocks.split(",") if s.strip()]
@@ -93,6 +94,9 @@ def main() -> int:
         (args.since,),
     ).fetchall()
     latest = {code.upper(): (json.loads(raw or "{}"), stop) for code, raw, stop in rows}
+
+    # market_snapshot.date is the run date, not the bar date; the bar table has the real session.
+    bar_dates = dict(con.execute("select upper(code), max(date) from stock_daily group by code").fetchall())
 
     market_raw, _ = latest.pop("MARKET", ({}, None))
     stocks, failed, close_dates, models = [], [], [], []
@@ -104,8 +108,8 @@ def main() -> int:
         if not data.get("success", False) or not data.get("operation_advice") or not core.get("one_sentence"):
             failed.append(symbol)
             continue
-        if snapshot.get("date"):
-            close_dates.append(str(snapshot["date"]))
+        if bar_dates.get(symbol):
+            close_dates.append(str(bar_dates[symbol])[:10])
         if data.get("model_used"):
             models.append(str(data["model_used"]).split("/")[-1])
         stocks.append({
@@ -120,6 +124,11 @@ def main() -> int:
             "holderPlan": clean((core.get("position_advice") or {}).get("has_position"), "持仓者"),
         })
 
+    if args.list_failed:
+        print(",".join(failed))
+        return 0
+    if not args.run_url or not args.out:
+        ap.error("--run-url and --out are required unless --list-failed")
     if not stocks:
         print(f"no usable analysis rows since {args.since}; failed: {failed}", file=sys.stderr)
         return 1
