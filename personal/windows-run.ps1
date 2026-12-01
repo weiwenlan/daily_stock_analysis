@@ -27,6 +27,10 @@ function Alert($step, $detail) {
 
 Set-Location $Repo
 $env:PYTHONUTF8 = "1"
+if (-not (Select-String -Path .env -Pattern "^DEEPSEEK_API_KEY=sk-" -Quiet)) {
+    Log "DEEPSEEK_API_KEY missing in .env; local backup skipped (GitHub run unaffected)"
+    exit 0
+}
 try {
     git pull -q --ff-only 2>&1 | Out-File -Append $Log
     git -C $Mail pull -q --ff-only 2>&1 | Out-File -Append $Log
