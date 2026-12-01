@@ -84,6 +84,7 @@ def main() -> int:
     ap.add_argument("--stocks", required=True, help="comma-separated watchlist, defines row order")
     ap.add_argument("--run-url")
     ap.add_argument("--out")
+    ap.add_argument("--model", help="model label for the email; default: most common model_used")
     ap.add_argument("--list-failed", action="store_true", help="print watchlist symbols without a usable row, comma-separated")
     args = ap.parse_args()
 
@@ -142,7 +143,7 @@ def main() -> int:
         "stocks": stocks,
         "failed": failed,
         "reportUrl": args.run_url,
-        "model": max(set(models), key=models.count) if models else DASH,
+        "model": args.model or (max(set(models), key=models.count) if models else DASH),
     }
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, ensure_ascii=False, indent=2)

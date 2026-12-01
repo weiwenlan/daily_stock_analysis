@@ -10,7 +10,9 @@
 #   %USERPROFILE%\projects\automation-email       template service + send.py (npm ci done)
 #   %USERPROFILE%\.gmail-mcp\                     Gmail OAuth files
 param([switch]$DryRun)
-$ErrorActionPreference = "Stop"
+# Not "Stop": Windows PowerShell 5.1 turns any native stderr line (e.g. Node deprecation
+# warnings) into a terminating error. Failures are checked with $LASTEXITCODE instead.
+$ErrorActionPreference = "Continue"
 $Repo = Join-Path $env:USERPROFILE "projects\daily-stock-analysis"
 $Mail = Join-Path $env:USERPROFILE "projects\automation-email"
 $Gh = "C:\Program Files\GitHub CLI\gh.exe"
@@ -68,7 +70,8 @@ try {
 
     New-Item -ItemType Directory -Force email | Out-Null
     & $Py personal\build_payload.py --db data\stock_analysis.db --since $start --stocks $env:STOCK_LIST `
-        --run-url "https://github.com/weiwenlan/daily_stock_analysis/actions/workflows/personal-us-daily.yml" --out email\payload.json
+        --run-url "https://github.com/weiwenlan/daily_stock_analysis/actions/workflows/personal-us-daily.yml" --out email\payload.json `
+        --model "$($model -replace '^github-copilot/','') (Copilot)"
     if ($LASTEXITCODE -ne 0) { throw "build_payload failed" }
     Push-Location $Mail
     npx.cmd tsx src/render.tsx --template stock-premarket --payload "$Repo\email\payload.json" --out-dir "$Repo\email" 2>&1 | Out-File -Append $Log
